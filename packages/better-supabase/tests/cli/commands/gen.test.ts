@@ -14,7 +14,7 @@ import { parseSnapshot } from "../../../src/cli/commands/snapshot.ts";
 import { schemaStampPath } from "../../../src/cli/content-mapper.ts";
 import { GENERATED_HEADER } from "../../../src/cli/gen/emit.ts";
 import {
-  MAPPER_FILE_CONTENTS,
+  LEGACY_MAPPER_FILE_CONTENTS,
   renderFiles,
 } from "../../../src/cli/gen/render.ts";
 import { runGen } from "../../../src/cli/gen/run.ts";
@@ -498,12 +498,10 @@ describe("gen", () => {
 
     expect(written.output).toContain("Removed src/db/database.types.ts");
     expect(existsSync(join(root, "src/db/database.types.ts"))).toBe(false);
-    expect(await readFile(join(root, "src/db/schema.bsb"), "utf-8")).toBe(
-      MAPPER_FILE_CONTENTS,
-    );
+    expect(existsSync(join(root, "src/db/schema.bsb"))).toBe(false);
     expect(
       await readFile(join(root, "src/db/generated.ts"), "utf-8"),
-    ).toContain('export type * from "./schema.bsb";');
+    ).toContain('export type * from "better-supabase/schema-types";');
 
     const stamp = schemaStampPath(root, mapper.output);
     const key = await readFile(stamp, "utf-8");
@@ -524,6 +522,26 @@ describe("gen", () => {
     ).toBe(1);
   });
 
+  it("reports and removes an old generated marker without a local manifest", async () => {
+    const config = configure({ gen: { contentMapper: true } });
+    await runGen({ config, env: {}, check: false, snapshot });
+    await rm(join(root, "node_modules"), { recursive: true, force: true });
+
+    const marker = join(root, "src/db/schema.bsb");
+    await writeFile(marker, LEGACY_MAPPER_FILE_CONTENTS);
+
+    const checked = await runGen({ config, env: {}, check: true, snapshot });
+    expect(checked.error).toContain("src/db/schema.bsb (no longer generated)");
+    expect(existsSync(marker)).toBe(true);
+
+    await runGen({ config, env: {}, check: false, snapshot });
+    expect(existsSync(marker)).toBe(false);
+
+    await writeFile(marker, "// App-owned marker.\n");
+    await runGen({ config, env: {}, check: false, snapshot });
+    expect(await readFile(marker, "utf-8")).toBe("// App-owned marker.\n");
+  });
+
   it("writes the mapper-mode files when the cache and the stamp can't be written", async () => {
     await writeFile(join(root, "node_modules"), "");
 
@@ -538,7 +556,8 @@ describe("gen", () => {
     });
 
     expect(written.code).toBe(0);
-    expect(existsSync(join(root, "src/db/schema.bsb"))).toBe(true);
+    expect(existsSync(join(root, "src/db/schema.bsb"))).toBe(false);
+    expect(existsSync(join(root, "src/db/generated.ts"))).toBe(true);
     expect(existsSync(schemaStampPath(root, mapper.output))).toBe(false);
   });
 

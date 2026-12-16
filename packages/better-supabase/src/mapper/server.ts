@@ -3,6 +3,7 @@ import type { Handlers } from "./rpc.ts";
 
 import { SPEC_PINS } from "../core/spec-pins.ts";
 import { EMPTY_MODULE, getProject, MAPPER_CODES, realPath } from "./project.ts";
+import { rebaseSchemaImports } from "./schema-imports.ts";
 
 /** The protocol version this mapper speaks, as `initialize` answers it. */
 const PROTOCOL_VERSION: number = Number(SPEC_PINS.typescriptContentMapper);
@@ -31,6 +32,8 @@ const text = (params: unknown, key: string): string => {
 export interface MapperOptions {
   /** The environment the config and the source read. */
   readonly env?: Readonly<Record<string, string | undefined>>;
+  /** The marker installed with the package, not with the app. */
+  readonly packagedMarker?: string;
   /** Loads a project; tests replace it. */
   readonly load?: typeof getProject;
 }
@@ -43,6 +46,12 @@ export interface MapperOptions {
 export function mapperHandlers(options: MapperOptions = {}): Handlers {
   const env = options.env ?? {};
   const load = options.load ?? getProject;
+
+  const packagedMarker =
+    options.packagedMarker === undefined
+      ? undefined
+      : realPath(options.packagedMarker);
+
   const projects = new Map<string, Promise<LoadedProject>>();
   let encoding: Encoding = "utf-16";
 
@@ -101,7 +110,15 @@ export function mapperHandlers(options: MapperOptions = {}): Handlers {
       return {
         configIdentity: project.configIdentity,
         watchedFiles: project.watchedFiles,
-        optionDiagnostics: project.optionDiagnostics,
+        // The packaged marker is hidden from the editor. Report project
+        // failures on the mapper entry in the app's tsconfig instead.
+        optionDiagnostics:
+          packagedMarker === undefined
+            ? project.optionDiagnostics
+            : [
+                ...project.optionDiagnostics,
+                ...project.diagnostics.map((issue) => ({ ...issue, path: [] })),
+              ],
       };
     },
 
@@ -122,16 +139,31 @@ export function mapperHandlers(options: MapperOptions = {}): Handlers {
       const project = await loaded;
       const fileName = realPath(text(params, "fileName"));
 
-      if (project.file !== undefined && fileName !== project.file) {
+      const packaged = fileName === packagedMarker;
+
+      if (
+        !packaged &&
+        project.file !== undefined &&
+        fileName !== project.file
+      ) {
         return module(EMPTY_MODULE, content, [
           {
-            messageText: `better-supabase serves the schema types at ${project.file}, the schema.bsb next to gen's output. Import the types from there.`,
+            messageText: `better-supabase serves the schema types through better-supabase/schema-types. Run \`better-supabase gen\` to update the generated module.`,
             code: MAPPER_CODES.otherFile,
           },
         ]);
       }
 
-      return module(project.text, content, project.diagnostics);
+      const source =
+        packaged && project.file !== undefined
+          ? rebaseSchemaImports(project.text, project.file, fileName)
+          : project.text;
+
+      return module(
+        source,
+        content,
+        packagedMarker === undefined ? project.diagnostics : [],
+      );
     },
 
     closeProject(params) {

@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 
 import packageJson from "../package.json" with { type: "json" };
 
-const subpaths = Object.keys(packageJson.exports).filter(
-  (key) => !key.endsWith(".json"),
+const subpaths = Object.entries(packageJson.exports).flatMap(([key, target]) =>
+  typeof target === "object" && "default" in target ? [key] : [],
 );
 
 const entryOf = (subpath: string): string =>
@@ -56,6 +56,17 @@ function typeExports(source: string): string[] {
 }
 
 describe("public API", () => {
+  it("publishes the schema types bridge and content mapper marker as assets", async () => {
+    const entry = packageJson.publishConfig.exports["./schema-types"];
+    expect(entry).toEqual({ types: "./schema-types/index.d.ts" });
+    expect(packageJson.files).toContain("schema-types");
+    const declaration = new URL(`../${entry.types}`, import.meta.url);
+    expect(await readFile(declaration, "utf-8")).toContain("./schema.bsb");
+    await expect(
+      readFile(new URL("schema.bsb", declaration), "utf-8"),
+    ).resolves.toBe("");
+  });
+
   it("builds every subpath in package.json", async () => {
     const config = await readFile(
       new URL("../tsdown.config.ts", import.meta.url),

@@ -85,7 +85,7 @@ export function mapperFilePath(config: ResolvedConfig): string {
   return join(dirname(config.output), MAPPER_FILE);
 }
 
-export const MAPPER_FILE_CONTENTS: string = `// The better-supabase content mapper serves the schema types for this file.
+export const LEGACY_MAPPER_FILE_CONTENTS: string = `// The better-supabase content mapper serves the schema types for this file.
 // Its contents are ignored. Run \`better-supabase gen\` after a config change.
 `;
 
@@ -221,15 +221,12 @@ export async function render(
       : []),
   ];
 
-  files.splice(
-    mapper ? 1 : 0,
-    0,
-    mapper
-      ? { path: mapperFilePath(config), contents: MAPPER_FILE_CONTENTS }
-      : { path: config.databaseTypesOutput, contents: databaseTypes },
-  );
-
   if (!mapper) {
+    files.unshift({
+      path: config.databaseTypesOutput,
+      contents: databaseTypes,
+    });
+
     for (const copy of config.gen.types?.also ?? []) {
       if (copy !== config.databaseTypesOutput) {
         files.push({ path: copy, contents: databaseTypes });
@@ -370,7 +367,7 @@ export async function render(
     contents: mapper
       ? emitRuntime(model, {
           ...withValidators,
-          typesImport: `./${MAPPER_FILE}`,
+          typesImport: "better-supabase/schema-types",
         })
       : emitModule(model, withValidators),
   };

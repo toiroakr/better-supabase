@@ -305,6 +305,10 @@ describe("the source export condition", () => {
           return [key, value];
         }
 
+        if (!("@better-supabase/source" in value)) {
+          return [key, value];
+        }
+
         const { "@better-supabase/source": _, ...rest } = value;
 
         return [key, rest];
@@ -317,7 +321,7 @@ describe("the source export condition", () => {
   it.each(Object.entries(packageJson.exports))(
     "%s points the source condition at the file its build starts from",
     (_, value) => {
-      if (typeof value === "string") {
+      if (typeof value === "string" || !("default" in value)) {
         return;
       }
 

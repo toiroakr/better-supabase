@@ -4,6 +4,7 @@ import { isAbsolute, posix, relative, resolve, sep } from "node:path";
 
 import { CACHE_DIR, writeAtomic } from "../introspect/cache.ts";
 import { GENERATED_HEADER } from "./emit.ts";
+import { LEGACY_MAPPER_FILE_CONTENTS } from "./render.ts";
 
 /**
  * The files the last `gen` wrote, so the next one can remove those it no longer
@@ -63,7 +64,7 @@ async function headedLeftovers(
 
       const headed = await Promise.all(
         names
-          .filter((name) => name.endsWith(".ts"))
+          .filter((name) => name.endsWith(".ts") || name === "schema.bsb")
           .map((name) => posix.join(folder, name))
           .filter((path) => !current.has(path))
           .map(async (path) => {
@@ -71,7 +72,11 @@ async function headedLeftovers(
               () => "",
             );
 
-            return text.startsWith(GENERATED_HEADER) ? [path] : [];
+            const generated = path.endsWith(".ts")
+              ? text.startsWith(GENERATED_HEADER)
+              : text.replaceAll("\r\n", "\n") === LEGACY_MAPPER_FILE_CONTENTS;
+
+            return generated ? [path] : [];
           }),
       );
 

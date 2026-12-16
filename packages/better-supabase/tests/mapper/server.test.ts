@@ -5,14 +5,14 @@ import type { LoadedProject } from "../../src/mapper/project.ts";
 import { SPEC_PINS } from "../../src/core/spec-pins.ts";
 import { mapperHandlers } from "../../src/mapper/server.ts";
 
-const PROJECT: LoadedProject = {
+const PROJECT = {
   text: "export type A = 1;\n",
   file: "/app/src/schema.bsb",
   configIdentity: "identity",
   watchedFiles: ["/app/better-supabase.config.ts"],
   diagnostics: [],
   optionDiagnostics: [],
-};
+} satisfies LoadedProject;
 
 const handlersFor = (project: LoadedProject = PROJECT) => {
   const opened: unknown[] = [];
@@ -86,6 +86,61 @@ describe("mapperHandlers", () => {
       mappings: [[0, PROJECT.text.length, 0, 5, 1, 56]],
       diagnostics: [],
     });
+  });
+
+  it("resolves app-local imports and separates projects using the same marker", async () => {
+    const fileName = "/pkg/schema-types/schema.bsb";
+
+    const handlers = mapperHandlers({
+      packagedMarker: fileName,
+      load: (tsconfig) => {
+        const second = tsconfig.startsWith("/another/");
+
+        return Promise.resolve({
+          ...PROJECT,
+          file: second ? "/another/src/schema.bsb" : PROJECT.file,
+          text: `// 👋\nimport type { Local } from "../local.ts";\nexport type A = Local & ${second ? 2 : 1} & import("./other.ts").B;\n`,
+        });
+      },
+    });
+
+    await handlers["openProject"]!(open);
+    await handlers["openProject"]!({
+      projectHandle: "other",
+      configFileName: "/another/tsconfig.json",
+    });
+    expect(
+      await handlers["transform"]!({ fileName, projectHandle: "h" }),
+    ).toMatchObject({
+      text: '// 👋\nimport type { Local } from "../../app/local.ts";\nexport type A = Local & 1 & import("../../app/src/other.ts").B;\n',
+      diagnostics: [],
+    });
+    expect(
+      await handlers["transform"]!({ fileName, projectHandle: "other" }),
+    ).toMatchObject({
+      text: '// 👋\nimport type { Local } from "../../another/local.ts";\nexport type A = Local & 2 & import("../../another/src/other.ts").B;\n',
+      diagnostics: [],
+    });
+  });
+
+  it("reports project failures on the tsconfig for a hidden marker", async () => {
+    const fileName = "/pkg/schema-types/schema.bsb";
+
+    const handlers = mapperHandlers({
+      packagedMarker: fileName,
+      load: () =>
+        Promise.resolve({
+          ...PROJECT,
+          diagnostics: [{ code: 604, messageText: "stale" }],
+        }),
+    });
+
+    expect(await handlers["openProject"]!(open)).toMatchObject({
+      optionDiagnostics: [{ code: 604, messageText: "stale", path: [] }],
+    });
+    expect(
+      await handlers["transform"]!({ fileName, projectHandle: "h" }),
+    ).toMatchObject({ text: PROJECT.text, diagnostics: [] });
   });
 
   it("counts the spans in bytes when tsc asks for utf-8", async () => {

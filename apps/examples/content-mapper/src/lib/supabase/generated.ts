@@ -3,10 +3,10 @@
 /* eslint-disable */
 
 import { defineSchema } from "better-supabase";
-import type { schema as typedSchema } from "./schema.bsb";
+import type { schema as typedSchema } from "better-supabase/schema-types";
 import meta from "./generated.meta.js";
 
-export type * from "./schema.bsb";
+export type * from "better-supabase/schema-types";
 
 export const noteKindValues = ["call", "meeting", "email"] as const;
 export const customersStatusValues = ["lead", "active", "archived"] as const;

@@ -47,6 +47,7 @@
     "bin",
     "dist",
     "schemas",
+    "schema-types",
     "skills",
     "testing",
     "LICENSE",
@@ -62,6 +63,9 @@
       "@better-supabase/source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./schema-types": {
+      "types": "./schema-types/index.d.ts"
     },
     "./config": {
       "@better-supabase/source": "./src/config/index.ts",
@@ -1737,6 +1741,9 @@
       ".": {
         "types": "./dist/index.d.ts",
         "default": "./dist/index.js"
+      },
+      "./schema-types": {
+        "types": "./schema-types/index.d.ts"
       },
       "./config": {
         "types": "./dist/config/index.d.ts",
