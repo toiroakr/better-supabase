@@ -77,14 +77,14 @@ describe("render", () => {
     expect(typesModule).toBeDefined();
   });
 
-  it("writes the runtime half and schema.bsb in mapper mode", async () => {
+  it("writes the runtime half without a local schema.bsb in mapper mode", async () => {
     const snapshot = await getFixtureSnapshot();
     const config = configFor(true);
     const { files, typesModule } = await render(config, snapshot);
     const paths = files.map((file) => file.path);
 
     expect(paths).not.toContain(config.databaseTypesOutput);
-    expect(paths).toContain(mapperFilePath(config));
+    expect(paths).not.toContain(mapperFilePath(config));
     expect(mapperFilePath(config)).toBe("src/lib/supabase/schema.bsb");
 
     const main = files.find((file) => file.path === config.output);

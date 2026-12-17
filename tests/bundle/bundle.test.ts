@@ -449,7 +449,7 @@ const subpaths = async (): Promise<Map<string, string>> => {
   ) as {
     exports: Record<
       string,
-      string | { default: string; "react-server"?: string }
+      string | { default?: string; "react-server"?: string }
     >;
   };
 
@@ -460,7 +460,9 @@ const subpaths = async (): Promise<Map<string, string>> => {
       continue;
     }
 
-    entries.set(subpath, join(PACKAGE, target.default));
+    if (target.default !== undefined) {
+      entries.set(subpath, join(PACKAGE, target.default));
+    }
 
     if (target["react-server"] !== undefined) {
       entries.set(

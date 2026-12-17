@@ -141,9 +141,8 @@ seconds, and each introspection query after 2 minutes.
 
 ## Content mapper
 
-With `gen.contentMapper: true`, `gen` writes `schema.bsb` and a
-`generated.ts` that re-exports its types, and no `database.types.ts`;
-TypeScript 7.1 gets the types from the
+With `gen.contentMapper: true`, `gen` writes `generated.ts` but not
+`database.types.ts`. TypeScript 7.1 gets the schema types from the
 [content mapper](/docs/content-mapper). The `types` task also writes the
 mapper's cache, and when the types change, a stamp file in
 `node_modules/.cache/better-supabase` that the editor watches, so [`dev`](/docs/cli/dev#watching)

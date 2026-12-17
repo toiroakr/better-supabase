@@ -26,7 +26,6 @@ export const MAPPER_CODES = {
   noTypes: 603,
   /** The source failed, so the types are the ones the last `gen` rendered. */
   lastTypes: 604,
-  /** A `.bsb` file other than the one `gen` writes for the config. */
   otherFile: 605,
   /** An option the tsconfig entry passes that the mapper doesn't read. */
   unknownOption: 606,
@@ -48,9 +47,8 @@ export interface OptionDiagnostic {
 
 /** What `openProject` resolves for one tsconfig. */
 export interface LoadedProject {
-  /** The module the mapper serves for the project's `schema.bsb`. */
   readonly text: string;
-  /** The absolute path of the `schema.bsb` that `gen` writes, when known. */
+  /** Base file for relative imports in `text`. */
   readonly file?: string;
   readonly configIdentity: string;
   readonly watchedFiles: readonly string[];

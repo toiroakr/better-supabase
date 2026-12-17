@@ -5,9 +5,9 @@ description: Serve the schema types to TypeScript 7.1 from the snapshot, without
 
 TypeScript 7.1 can ask a package for the types of a file instead of reading
 it from disk. With `gen.contentMapper` on, better-supabase uses that for the
-schema types: `gen` writes a small `generated.ts` and a `schema.bsb` marker,
-and `tsc` gets the types from better-supabase's content mapper, which renders
-them from the same config and snapshot `gen` reads. The types are identical
+schema types: `gen` writes a small `generated.ts`, and `tsc` gets the types
+from better-supabase's content mapper, which renders them from the same config
+and snapshot `gen` reads. The types are identical
 to the files `gen` writes otherwise; the repository no longer holds
 `database.types.ts` or the type half of `generated.ts`.
 
@@ -49,7 +49,7 @@ export default defineConfig({
 
 `tsc` runs a content mapper only with `--runExternalCode`, because the mapper
 is code from `node_modules`. Editors run it only in a workspace you trust.
-Without either, imports of `schema.bsb` have no types.
+Without either, the type import from `better-supabase/schema-types` has no types.
 [Doctor](/docs/cli/doctor#bs602) reports a missing `contentMappers` entry, a
 TypeScript older than 7.1 and a `typecheck` script without the flag.
 
@@ -58,7 +58,6 @@ TypeScript older than 7.1 and a `typecheck` script without the flag.
 | File                | Files mode                         | Mapper mode                                   |
 | ------------------- | ---------------------------------- | --------------------------------------------- |
 | `generated.ts`      | The runtime values and every type  | The runtime values and `export type *` below  |
-| `schema.bsb`        | not written                        | One line; the mapper serves its types         |
 | `database.types.ts` | The Supabase `Database` type       | not written; `Database` comes from the mapper |
 | `generated.meta.js` | The runtime metadata and its types | The same                                      |
 
@@ -68,10 +67,10 @@ from `generated.ts` instead, which gives the enriched `Database` (typed
 `jsonb` columns, generated columns read-only).
 
 ```ts title="src/lib/supabase/generated.ts"
-import type { schema as typedSchema } from "./schema.bsb";
+import type { schema as typedSchema } from "better-supabase/schema-types";
 import meta from "./generated.meta.js";
 
-export type * from "./schema.bsb";
+export type * from "better-supabase/schema-types";
 ```
 
 Turning the option on removes `database.types.ts` on the next `gen`; turning
@@ -97,13 +96,13 @@ types costs the same as in files mode.
 ## Diagnostics
 
 The mapper never stops `tsc`. When it can't render, it reports one of these
-on the first character of `schema.bsb`:
+on the mapper entry in `tsconfig.json` or on an unrecognized `.bsb` file:
 
 | Code  | Meaning                                                                                                  |
 | ----- | -------------------------------------------------------------------------------------------------------- |
 | BS603 | No types: the config is missing or invalid, or there is no snapshot and nothing in the cache. Run `gen`. |
 | BS604 | The config or the snapshot failed to load, so the mapper serves the last types it rendered.              |
-| BS605 | A `.bsb` file other than the one `gen` writes next to `gen.file`. It gets an empty module.               |
+| BS605 | An unrecognized `.bsb` file. The mapper returns an empty module.                                         |
 | BS606 | An option in the `contentMappers` entry that the mapper doesn't read. It reads `config` only.            |
 
 The mapper loads the config from the folder of `tsconfig.json`. Point it at a
@@ -125,8 +124,8 @@ that `tsconfig.json`:
 ## Limits
 
 - TypeScript 7.1 only. Tools that read types without running `tsc` 7.1 (an
-  older editor, a bundler's type stripping) see `schema.bsb` as an untyped
-  module; the runtime values in `generated.ts` still load everywhere.
+  older editor, a bundler's type stripping) don't see the mapped types. The
+  runtime values in `generated.ts` still load everywhere.
 - The mapper is a Node process. It runs where `tsc` runs, never in the app.
 - It speaks protocol 1 of TypeScript's content mapper protocol, pinned as
   `SPEC_PINS.typescriptContentMapper` ([standards](/docs/standards)).

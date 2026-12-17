@@ -53,7 +53,10 @@ const manifest = JSON.parse(
 ) as { readonly exports: Readonly<Record<string, ExportTarget | null>> };
 
 const subpaths = Object.entries(manifest.exports)
-  .filter(([, target]) => target?.types !== undefined)
+  .filter(
+    ([subpath, target]) =>
+      subpath !== "./schema-types" && target?.types !== undefined,
+  )
   .map(([subpath]) => `better-supabase${subpath.slice(1)}`);
 
 rmSync(work, { recursive: true, force: true });

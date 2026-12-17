@@ -7,10 +7,10 @@ import { updatedAtExtension } from "better-supabase/blocks/updated-at";
 import { createdByExtension } from "better-supabase/blocks/created-by";
 import { trashExtension } from "better-supabase/blocks/trash";
 import { membershipsExtension } from "better-supabase/blocks/memberships";
-import type { schema as typedSchema } from "./schema.bsb";
+import type { schema as typedSchema } from "better-supabase/schema-types";
 import meta from "./generated.meta.js";
 
-export type * from "./schema.bsb";
+export type * from "better-supabase/schema-types";
 
 export const noteKindValues = ["call", "meeting", "email"] as const;
 export const customersStatusValues = ["lead", "active", "archived"] as const;
