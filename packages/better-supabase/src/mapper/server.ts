@@ -32,7 +32,6 @@ const text = (params: unknown, key: string): string => {
 export interface MapperOptions {
   /** The environment the config and the source read. */
   readonly env?: Readonly<Record<string, string | undefined>>;
-  /** The marker installed with the package, not with the app. */
   readonly packagedMarker?: string;
   /** Loads a project; tests replace it. */
   readonly load?: typeof getProject;
@@ -110,8 +109,7 @@ export function mapperHandlers(options: MapperOptions = {}): Handlers {
       return {
         configIdentity: project.configIdentity,
         watchedFiles: project.watchedFiles,
-        // The packaged marker is hidden from the editor. Report project
-        // failures on the mapper entry in the app's tsconfig instead.
+        // Editors may suppress diagnostics from dependencies.
         optionDiagnostics:
           packagedMarker === undefined
             ? project.optionDiagnostics

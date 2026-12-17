@@ -3291,7 +3291,7 @@ if nothing imports it.
 ### BS602
 
 **Error: content mapper not set up.** `gen.contentMapper` is on, so `gen`
-uses the package's `schema.bsb` instead of writing type files, but `tsc` can't load the
+doesn't write schema type files, but `tsc` can't load the
 [content mapper](/docs/content-mapper) that serves its types. The finding
 names each missing piece: `tsconfig.json` has no `contentMappers` entry for
 `better-supabase`, the project resolves TypeScript older than 7.1, or the

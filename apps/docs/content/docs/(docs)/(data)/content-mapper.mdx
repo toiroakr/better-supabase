@@ -6,9 +6,8 @@ description: Serve the schema types to TypeScript 7.1 from the snapshot, without
 TypeScript 7.1 can ask a package for the types of a file instead of reading
 it from disk. With `gen.contentMapper` on, better-supabase uses that for the
 schema types: `gen` writes a small `generated.ts`, and `tsc` gets the types
-from better-supabase's content mapper. The package ships the empty `schema.bsb`
-marker, so you don't keep one in your app. The mapper renders
-them from the same config and snapshot `gen` reads. The types are identical
+from better-supabase's content mapper, which renders them from the same config
+and snapshot `gen` reads. The types are identical
 to the files `gen` writes otherwise; the repository no longer holds
 `database.types.ts` or the type half of `generated.ts`.
 
@@ -54,10 +53,6 @@ Without either, the type import from `better-supabase/schema-types` has no types
 [Doctor](/docs/cli/doctor#bs602) reports a missing `contentMappers` entry, a
 TypeScript older than 7.1 and a `typecheck` script without the flag.
 
-If the package is installed at a monorepo root, open that root in your editor.
-Opening only a child app can cause TypeScript 7.1 RC to reject the mapper with
-TS18124 because its package resolves outside the open workspace.
-
 ## What gen writes
 
 | File                | Files mode                         | Mapper mode                                   |
@@ -79,9 +74,7 @@ export type * from "better-supabase/schema-types";
 ```
 
 Turning the option on removes `database.types.ts` on the next `gen`; turning
-it off writes it again. If you upgrade from a version that wrote a local
-`schema.bsb`, the next `gen` removes that generated file. `gen --check` checks
-the files in both modes.
+it off writes it again. `gen --check` checks the files in both modes.
 
 ## Caching and reloads
 
@@ -109,7 +102,7 @@ on the mapper entry in `tsconfig.json` or on an unrecognized `.bsb` file:
 | ----- | -------------------------------------------------------------------------------------------------------- |
 | BS603 | No types: the config is missing or invalid, or there is no snapshot and nothing in the cache. Run `gen`. |
 | BS604 | The config or the snapshot failed to load, so the mapper serves the last types it rendered.              |
-| BS605 | An unrecognized `.bsb` file. The package marker and the old local marker are accepted.                   |
+| BS605 | An unrecognized `.bsb` file. The mapper returns an empty module.                                         |
 | BS606 | An option in the `contentMappers` entry that the mapper doesn't read. It reads `config` only.            |
 
 The mapper loads the config from the folder of `tsconfig.json`. Point it at a
@@ -131,8 +124,8 @@ that `tsconfig.json`:
 ## Limits
 
 - TypeScript 7.1 only. Tools that read types without running `tsc` 7.1 (an
-  older editor, a bundler's type stripping) see `schema.bsb` as an untyped
-  module; the runtime values in `generated.ts` still load everywhere.
+  older editor, a bundler's type stripping) don't see the mapped types. The
+  runtime values in `generated.ts` still load everywhere.
 - The mapper is a Node process. It runs where `tsc` runs, never in the app.
 - It speaks protocol 1 of TypeScript's content mapper protocol, pinned as
   `SPEC_PINS.typescriptContentMapper` ([standards](/docs/standards)).

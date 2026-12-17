@@ -53,7 +53,6 @@ const manifest = JSON.parse(
 ) as { readonly exports: Readonly<Record<string, ExportTarget | null>> };
 
 const subpaths = Object.entries(manifest.exports)
-  // The mapper-only bridge is checked with a real schema in tests/types/ts-7.1.
   .filter(
     ([subpath, target]) =>
       subpath !== "./schema-types" && target?.types !== undefined,
