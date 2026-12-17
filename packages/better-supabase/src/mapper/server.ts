@@ -135,14 +135,15 @@ export function mapperHandlers(options: MapperOptions = {}): Handlers {
       }
 
       const project = await loaded;
-      const fileName = realPath(text(params, "fileName"));
+      const fileName = text(params, "fileName");
+      const resolvedFile = realPath(fileName);
 
-      const packaged = fileName === packagedMarker;
+      const packaged = resolvedFile === packagedMarker;
 
       if (
         !packaged &&
         project.file !== undefined &&
-        fileName !== project.file
+        resolvedFile !== project.file
       ) {
         return module(EMPTY_MODULE, content, [
           {

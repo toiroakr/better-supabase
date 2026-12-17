@@ -1,3 +1,6 @@
+import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import type { LoadedProject } from "../../src/mapper/project.ts";
@@ -121,6 +124,42 @@ describe("mapperHandlers", () => {
       text: '// 👋\nimport type { Local } from "../../another/local.ts";\nexport type A = Local & 2 & import("../../another/src/other.ts").B;\n',
       diagnostics: [],
     });
+  });
+
+  it("resolves imports from the marker path supplied by TypeScript", async () => {
+    const root = await mkdtemp(join(tmpdir(), "bsb-marker-"));
+
+    try {
+      const packageDir = join(root, "store", "nested", "better-supabase");
+      const installed = join(root, "node_modules", "better-supabase");
+      const marker = join(packageDir, "schema.bsb");
+      await mkdir(packageDir, { recursive: true });
+      await mkdir(join(root, "node_modules"));
+      await writeFile(marker, "");
+      await symlink(packageDir, installed, "junction");
+
+      const handlers = mapperHandlers({
+        packagedMarker: marker,
+        load: () =>
+          Promise.resolve({
+            ...PROJECT,
+            file: join(root, "app", "schema.bsb"),
+            text: 'import type { Local } from "./local.ts";',
+          }),
+      });
+
+      await handlers["openProject"]!(open);
+      expect(
+        await handlers["transform"]!({
+          fileName: join(installed, "schema.bsb"),
+          projectHandle: "h",
+        }),
+      ).toMatchObject({
+        text: 'import type { Local } from "../../app/local.ts";',
+      });
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
   });
 
   it("reports project failures on the tsconfig for a hidden marker", async () => {

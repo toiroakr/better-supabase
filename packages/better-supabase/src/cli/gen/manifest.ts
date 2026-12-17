@@ -42,6 +42,12 @@ const insideRoot = (root: string, path: string): boolean => {
   return inside !== "" && !inside.startsWith("..") && !isAbsolute(inside);
 };
 
+async function isLegacyMarker(file: string): Promise<boolean> {
+  const text = await readFile(file, "utf-8").catch(() => "");
+
+  return text.replaceAll("\r\n", "\n") === LEGACY_MAPPER_FILE_CONTENTS;
+}
+
 /**
  * The TypeScript files next to this run's own that carry gen's header but that
  * this run doesn't generate. Unlike the manifest, which only the machine that
@@ -68,13 +74,13 @@ async function headedLeftovers(
           .map((name) => posix.join(folder, name))
           .filter((path) => !current.has(path))
           .map(async (path) => {
-            const text = await readFile(resolve(root, path), "utf-8").catch(
-              () => "",
-            );
+            const file = resolve(root, path);
 
             const generated = path.endsWith(".ts")
-              ? text.startsWith(GENERATED_HEADER)
-              : text.replaceAll("\r\n", "\n") === LEGACY_MAPPER_FILE_CONTENTS;
+              ? (await readFile(file, "utf-8").catch(() => "")).startsWith(
+                  GENERATED_HEADER,
+                )
+              : await isLegacyMarker(file);
 
             return generated ? [path] : [];
           }),
@@ -98,15 +104,23 @@ export async function leftoverFiles(
 ): Promise<string[]> {
   const current = new Set(generated);
 
-  const listed = (await getManifest(root)).filter(
-    (path) =>
-      !current.has(path) &&
-      insideRoot(root, path) &&
-      existsSync(resolve(root, path)),
+  const listed = await Promise.all(
+    (await getManifest(root))
+      .filter((path) => !current.has(path) && insideRoot(root, path))
+      .map(async (path) => {
+        const file = resolve(root, path);
+
+        const generated =
+          posix.basename(path) === "schema.bsb"
+            ? await isLegacyMarker(file)
+            : existsSync(file);
+
+        return generated ? [path] : [];
+      }),
   );
 
   return [
-    ...new Set([...listed, ...(await headedLeftovers(root, current))]),
+    ...new Set([...listed.flat(), ...(await headedLeftovers(root, current))]),
   ].toSorted();
 }
 

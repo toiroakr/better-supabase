@@ -13,6 +13,7 @@ import type {
 import { parseSnapshot } from "../../../src/cli/commands/snapshot.ts";
 import { schemaStampPath } from "../../../src/cli/content-mapper.ts";
 import { GENERATED_HEADER } from "../../../src/cli/gen/emit.ts";
+import { writeManifest } from "../../../src/cli/gen/manifest.ts";
 import {
   LEGACY_MAPPER_FILE_CONTENTS,
   renderFiles,
@@ -540,6 +541,27 @@ describe("gen", () => {
     await writeFile(marker, "// App-owned marker.\n");
     await runGen({ config, env: {}, check: false, snapshot });
     expect(await readFile(marker, "utf-8")).toBe("// App-owned marker.\n");
+  });
+
+  it("preserves an app-edited marker listed in the old generation manifest", async () => {
+    const config = configure({ gen: { contentMapper: true } });
+    await runGen({ config, env: {}, check: false, snapshot });
+    const path = "src/db/schema.bsb";
+    const marker = join(root, path);
+    const edited = "// App-owned marker.\n";
+    await writeFile(marker, edited);
+    await writeManifest(root, [path]);
+
+    expect(
+      (await runGen({ config, env: {}, check: true, snapshot })).code,
+    ).toBe(0);
+    await runGen({ config, env: {}, check: false, snapshot });
+    expect(await readFile(marker, "utf-8")).toBe(edited);
+
+    await writeFile(marker, LEGACY_MAPPER_FILE_CONTENTS);
+    await writeManifest(root, [path]);
+    await runGen({ config, env: {}, check: false, snapshot });
+    expect(existsSync(marker)).toBe(false);
   });
 
   it("writes the mapper-mode files when the cache and the stamp can't be written", async () => {
